@@ -61,8 +61,11 @@ button:disabled{opacity:.45;cursor:default}
   <div class="step"><h3>교사용 비밀번호</h3>
     <form class="line" id="gate"><input id="code" type="password" autocomplete="current-password" aria-label="교사용 비밀번호" placeholder="담당 선생님께 받은 비밀번호"><button class="b1" type="submit">확인</button></form>
     <div class="msg" id="gmsg" aria-live="polite"></div></div>
-  <div class="step"><h3>시트 붙여넣기 <small>반납 시트의 ‘태블릿’ 탭에서 Ctrl+A, Ctrl+C 한 뒤 아래 칸에 Ctrl+V</small></h3>
-    <textarea id="paste" spellcheck="false" placeholder="여기에 붙여넣기 (제목 줄과 학생 이름이 함께 들어와야 해요)"></textarea>
+  <div class="step"><h3>반납 시트 링크 <small>담당 선생님이 보낸 우리 반 시트 링크</small></h3>
+    <form class="line" id="sheetf"><input id="link" autocomplete="off" spellcheck="false" placeholder="https://docs.google.com/spreadsheets/d/…" style="max-width:none"><input id="tabn" value="태블릿" aria-label="탭 이름" style="flex:0 0 110px"><button class="b1" type="submit">명단 불러오기</button></form>
+    <details style="margin-top:8px;color:#c3cad6;font-size:14px"><summary>링크로 안 불러와지면: 시트를 직접 붙여넣기</summary>
+    <p style="margin:6px 0">시트의 ‘태블릿’ 탭에서 Ctrl+A, Ctrl+C 한 뒤 아래 칸에 Ctrl+V 하세요.</p>
+    <textarea id="paste" spellcheck="false" placeholder="여기에 붙여넣기"></textarea></details>
     <div class="msg" id="pmsg" aria-live="polite"></div></div>
   <div class="step"><h3>사진 넣기 <small>사진만 먼저 넣어도 돼요. 명단을 붙여넣으면 그때 학생과 맞춰요</small></h3>
   <div class="tab" id="drop" role="button" tabindex="0" aria-label="태블릿 뒷면 사진 고르기">
@@ -116,7 +119,7 @@ tr.s-check td{background:light-dark(#fff7d1,#2e2914)}tr.s-bad td{background:ligh
   <div class="how" id="how" hidden></div>
   <div class="filt" id="filt" role="group" aria-label="표 거르기"><button data-f="all" aria-pressed="true">전체</button><button data-f="check" aria-pressed="false">확인 필요</button><button data-f="none" aria-pressed="false">사진 없음</button></div>
   <div id="orph"></div>
-  <div id="tbl"><div class="empty">시트를 붙여넣으면 반 전체 표가 여기에 나와요.</div></div>
+  <div id="tbl"><div class="empty">명단을 불러오면 반 전체 표가 여기에 나와요.</div></div>
   <p class="foot">복사되는 값은 MDM번호와 기기관리번호 두 칸뿐이에요. 사진이 없거나 ‘확인 필요’로 남은 학생은 시트에 원래 있던 값이 그대로 다시 들어가서, 학생이 먼저 적어 둔 값이 지워지지 않아요. 초기화 동의 서명, 잠금 해제 O 표시, 특이사항은 학생 본인이 적는 칸이라 건드리지 않아요.</p>
 </div></main>
 <div id="ov" hidden><img alt="태블릿 사진 크게 보기"></div>
@@ -144,16 +147,16 @@ $('#gate').addEventListener('submit',async e=>{e.preventDefault();const c=$('#co
 if(S.code){$('#code').value=S.code;msg('#gmsg','저장된 비밀번호를 쓰고 있어요.','good')}
 
 /* 시트 붙여넣기 */
-function tsv(t){const rows=[];let row=[],f='',q=false;
+function tsv(t,d='\t'){const rows=[];let row=[],f='',q=false;
   for(let i=0;i<t.length;i++){const ch=t[i];
     if(q){if(ch==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=ch}
     else if(ch==='"'&&f==='')q=true;
-    else if(ch==='\t'){row.push(f);f=''}
+    else if(ch===d){row.push(f);f=''}
     else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f=''}
     else f+=ch}
   if(f!==''||row.length){row.push(f);rows.push(row)}return rows}
-function parseSheet(){
-  const g=tsv($('#paste').value);if(!g.length){S.rows=[];S.cols=null;msg('#pmsg','');render();return}
+function parseSheet(src){
+  const g=src||tsv($('#paste').value);if(!g.length){S.rows=[];S.cols=null;msg('#pmsg','');render();return}
   const hdr=g.findIndex(r=>r.some(c=>/MDM/i.test(norm(c))));
   if(hdr<0){S.rows=[];S.cols=null;msg('#pmsg','제목 줄(MDM번호, 기기관리번호가 있는 줄)을 찾지 못했어요. 탭 전체를 Ctrl+A로 복사해 주세요.','err');render();return}
   const h=g[hdr].map(norm),c={mdm:h.findIndex(x=>/MDM/i.test(x)),mgt:h.findIndex(x=>x.includes('관리번호')),no:h.findIndex(x=>x==='번호'),name:-1};
@@ -169,7 +172,16 @@ function parseSheet(){
   msg('#pmsg',rows.length?`${rows.length}명을 찾았어요 · 이름 ${colL(c.name)}열 · MDM ${colL(c.mdm)}열 · 관리번호 ${colL(c.mgt)}열`:'학생 이름이 있는 줄이 없어요.',rows.length?'good':'err');
   $('#how').hidden=true;render();
 }
-$('#paste').addEventListener('input',()=>{clearTimeout(parseSheet.t);parseSheet.t=setTimeout(parseSheet,250)});
+$('#paste').addEventListener('input',()=>{clearTimeout(parseSheet.t);parseSheet.t=setTimeout(()=>parseSheet(),250)});
+const SMSG={bad_link:'시트 링크를 알아볼 수 없어요. docs.google.com/spreadsheets/d/… 링크를 넣어 주세요.',not_public:'이 시트는 링크로 읽을 수 없게 공유돼 있어요. 아래 ‘직접 붙여넣기’를 써 주세요. 탭 이름도 확인해 주세요.',bad_code:'먼저 위에서 비밀번호를 확인해 주세요.',not_configured:GMSG.not_configured,rate_limited:'잠시 뒤 다시 해 주세요.'};
+$('#link').value=store.get('tsa-link')||'';
+$('#sheetf').addEventListener('submit',async e=>{e.preventDefault();const link=$('#link').value.trim(),tab=$('#tabn').value.trim()||'태블릿';if(!link)return;
+  if(!S.code){msg('#pmsg',SMSG.bad_code,'err');return}
+  msg('#pmsg','시트를 읽는 중…');store.set('tsa-link',link);
+  try{const r=await fetch('/api/sheet',{method:'POST',headers:{'content-type':'application/json','x-access-code':S.code},body:JSON.stringify({link,tab})});
+    const j=await r.json().catch(()=>({}));if(!r.ok){msg('#pmsg',SMSG[j.error]||'시트를 읽지 못했어요. 아래 ‘직접 붙여넣기’를 써 주세요.','err');return}
+    parseSheet(tsv(j.csv.replace(/\r?\n$/,''),','));
+  }catch(x){msg('#pmsg','서버에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.','err')}});
 
 /* 사진 */
 const drop=$('#drop'),fileIn=$('#file');
@@ -279,7 +291,7 @@ function paint(){
   $('#cstat').textContent=c.check+c.bad?`확인 필요 ${c.check+c.bad}명은 고치거나 ‘맞아요’를 누르기 전까지 시트의 원래 값으로 복사돼요.`:'';
 }
 function render(){
-  if(!S.rows.length){$('#orph').innerHTML='';$('#tbl').innerHTML='<div class="empty">시트를 붙여넣으면 반 전체 표가 여기에 나와요.</div>';paint();drawThumbs();return}
+  if(!S.rows.length){$('#orph').innerHTML='';$('#tbl').innerHTML='<div class="empty">명단을 불러오면 반 전체 표가 여기에 나와요.</div>';paint();drawThumbs();return}
   dups();
   const orph=S.photos.filter(p=>p.st==='done'&&!p.at);
   $('#orph').innerHTML=orph.length?`<div class="orph"><h3>학생과 못 맞춘 사진 ${orph.length}장</h3>${orph.map(p=>`<div class="oc"><img src="${esc(p.url)}" data-p="${p.id}" alt="사진"><div><b>${esc(p.res.name||'이름 없음')}</b> · MDM ${esc(p.res.deviceNo||'?')} · ${esc(p.res.mgmtNo||'?')}<span class="why">${esc(p.why)}${p.res.note?' · '+esc(p.res.note):''}</span>

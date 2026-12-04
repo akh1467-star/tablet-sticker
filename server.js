@@ -111,6 +111,22 @@ http.createServer(async (req, res) => {
       if (!KEY || !CODE) return send(res, 503, { error: 'not_configured' });
       return codeOk(b.code) ? send(res, 200, { ok: true }) : send(res, 401, { error: 'bad_code' });
     }
+    if (req.method === 'POST' && url.pathname === '/api/sheet') {
+      if (!KEY || !CODE) return send(res, 503, { error: 'not_configured' });
+      if (!codeOk(req.headers['x-access-code'])) return send(res, 401, { error: 'bad_code' });
+      if (limited(ip)) return send(res, 429, { error: 'rate_limited' });
+      const b = parseJson(await readBody(req, 4000)) || {};
+      const m = String(b.link || '').match(/\/spreadsheets\/d\/([A-Za-z0-9_-]{20,})/);
+      if (!m) return send(res, 400, { error: 'bad_link' });
+      const tab = String(b.tab || '태블릿').slice(0, 100);
+      const r = await fetch('https://docs.google.com/spreadsheets/d/' + m[1] + '/gviz/tq?tqx=out:csv&headers=1&sheet=' + encodeURIComponent(tab),
+        { redirect: 'follow', signal: AbortSignal.timeout(20000) });
+      const ct = r.headers.get('content-type') || '';
+      if (!r.ok || ct.includes('text/html')) return send(res, 403, { error: 'not_public' });
+      const csv = await r.text();
+      if (csv.length > 2000000) return send(res, 413, { error: 'too_large' });
+      return send(res, 200, { csv });
+    }
     if (req.method === 'POST' && url.pathname === '/api/read') {
       if (!KEY || !CODE) return send(res, 503, { error: 'not_configured' });
       if (!codeOk(req.headers['x-access-code'])) return send(res, 401, { error: 'bad_code' });

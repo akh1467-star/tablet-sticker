@@ -67,7 +67,7 @@ async function readSticker(image, type) {
 async function call(url, headers, body) {
   const t0 = Date.now();
   const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers },
-    body: JSON.stringify(body), signal: AbortSignal.timeout(120000) });
+    body: JSON.stringify(body), signal: AbortSignal.timeout(180000) });
   const j = await r.json().catch(() => ({}));
   console.log('api ' + r.status + ' ' + (body.model || '') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's');
   if (!r.ok) { const e = new Error('api'); e.status = r.status; const er = (j && j.error) || {};

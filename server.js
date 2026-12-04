@@ -13,6 +13,7 @@ const CODE = process.env.ACCESS_CODE || '';
 const GAS_URL = process.env.APPS_SCRIPT_URL || '';
 const GAS_SECRET = process.env.APPS_SCRIPT_SECRET || '';
 const CAN_WRITE = !!(GAS_URL && GAS_SECRET && /^https:\/\/script\.google\.com\//.test(GAS_URL));
+const EFFORT = process.env.REASONING_EFFORT || 'low';
 const MODEL = process.env.MODEL || (OPENAI ? 'gpt-5.6-sol' : 'claude-sonnet-5-5');
 const PAGE = fs.readFileSync(path.join(__dirname, 'public', 'index.html'));
 
@@ -27,13 +28,13 @@ const PROMPT = `사진은 중학교 학생용 태블릿의 뒷면입니다. 스�
 - note: 스티커가 없거나 가려졌거나, 이름이 여러 개이거나, 태블릿 뒷면이 아니면 짧게 한국어로. 문제가 없으면 "".
 안 보이거나 읽을 수 없는 값은 ""로 두고 절대 짐작하지 마세요.`;
 
-// IP당 1분에 40장까지
+// IP당 1분에 60장까지
 const hits = new Map();
 function limited(ip) {
   const now = Date.now(), a = (hits.get(ip) || []).filter(t => now - t < 60000);
   a.push(now); hits.set(ip, a);
   if (hits.size > 5000) hits.clear();
-  return a.length > 40;
+  return a.length > 60;
 }
 function codeOk(given) {
   if (!CODE) return false;
@@ -64,9 +65,11 @@ async function readSticker(image, type) {
   return OPENAI ? readOpenAI(image, type) : readClaude(image, type);
 }
 async function call(url, headers, body) {
+  const t0 = Date.now();
   const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers },
-    body: JSON.stringify(body), signal: AbortSignal.timeout(90000) });
+    body: JSON.stringify(body), signal: AbortSignal.timeout(120000) });
   const j = await r.json().catch(() => ({}));
+  console.log('api ' + r.status + ' ' + (body.model || '') + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + 's');
   if (!r.ok) { const e = new Error('api'); e.status = r.status; const er = (j && j.error) || {};
     e.detail = [er.type, er.code, String(er.message || '').slice(0, 300)].filter(Boolean).join(' | '); throw e; }
   return j;
@@ -89,9 +92,18 @@ async function readOpenAI(image, type) {
   }
   throw last;
 }
+// 스티커 글자 읽기는 오래 생각할 필요가 없어서 추론 강도를 낮춤. 모델이 이 옵션을 거절하면 빼고 다시 보냄.
+let effortOk = true;
 async function readOpenAIWith(model, image, type) {
+  if (effortOk && EFFORT !== 'default') {
+    try { return await readOpenAIOnce(model, image, type, { reasoning: { effort: EFFORT } }); }
+    catch (e) { if (e.status === 400 && /reasoning|effort/i.test(e.detail || '')) { effortOk = false; console.log('reasoning effort not supported, retrying without'); } else throw e; }
+  }
+  return readOpenAIOnce(model, image, type, {});
+}
+async function readOpenAIOnce(model, image, type, extra) {
   const j = await call('https://api.openai.com/v1/responses', { authorization: 'Bearer ' + OPENAI }, {
-    model, max_output_tokens: 4000,
+    model, max_output_tokens: 4000, ...extra,
     input: [{ role: 'user', content: [
       { type: 'input_text', text: PROMPT },
       { type: 'input_image', image_url: 'data:' + type + ';base64,' + image, detail: 'high' }

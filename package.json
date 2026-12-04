@@ -1,0 +1,9 @@
+{
+  "name": "tablet-sticker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "태블릿 뒷면 스티커 사진에서 MDM번호와 기기관리번호를 읽어 반납 시트에 붙여넣을 값을 만들어 주는 사이트",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" }
+}

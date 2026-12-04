@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>태블릿 스티커 자동 입력</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#12151b);--ink:light-dark(#14171c,#e9ecf1);--mute:light-dark(#596170,#9aa3b2);--line:light-dark(#14171c,#5d6575);--soft:light-dark(#f3f4f6,#1b1f27);--deep:light-dark(#1d2330,#0e1116);--blue:light-dark(#1d4fc4,#8eb0ff);--yel:#f2c200;--red:light-dark(#b8232a,#ff9096);--grn:light-dark(#16773a,#7ad79d)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{margin:0;line-height:1.15;text-wrap:balance;letter-spacing:-.01em}
+button,input,select,textarea{font:inherit;font-size:16px}
+button{min-height:44px;padding:0 18px;border-radius:10px;border:1.5px solid transparent;cursor:pointer;font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.b1{background:var(--yel);color:#161616}.b3{background:transparent;color:inherit;border-color:currentColor}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.hero{background:var(--deep);color:#eef1f6}
+.hero h1{font-size:clamp(30px,4.4vw,44px)}
+.hero p{margin:10px 0 0;color:#c3cad6;max-width:64ch}
+.step{margin-top:26px}
+.step h3{font-size:17px;color:#fff;margin-bottom:8px}
+.step h3 small{font-weight:400;color:#aeb6c4;font-size:14px;margin-left:6px}
+.hero input,.hero textarea{width:100%;border-radius:10px;border:1px solid #4a5468;background:#141922;color:#fff;padding:10px 12px}
+.hero input{min-height:44px}
+.hero textarea{min-height:92px;resize:vertical;font-size:14px}
+.line{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.line input{flex:1 1 220px;max-width:360px}
+.msg{margin-top:8px;font-size:14px;color:#c3cad6;min-height:1.5em}.msg.err{color:#ffb3b7}.msg.good{color:#9ee6b6}
+.tab{margin-top:10px;position:relative;border-radius:30px;background:linear-gradient(160deg,#3c4659,#272f3e);box-shadow:inset 0 1px 0 #5a6680,0 18px 40px rgba(0,0,0,.35);padding:clamp(40px,5vw,56px) clamp(16px,4vw,44px);display:grid;place-items:center;min-height:260px;cursor:pointer}
+.tab.over{outline:3px dashed var(--yel);outline-offset:6px}
+.cam{position:absolute;top:22px;left:24px;width:16px;height:16px;border-radius:50%;background:#12161d;box-shadow:0 0 0 4px #343d4e}
+.lbl{background:#fff;color:#111;border:2px solid #111;border-radius:6px;width:min(520px,100%);box-shadow:0 3px 0 rgba(0,0,0,.3)}
+.lbl div{padding:10px 16px;border-top:1.5px solid #111;text-align:center}
+.lbl div:first-child{border-top:0;font-weight:700}
+.lbl .big{font-size:clamp(20px,2.6vw,26px);font-weight:700;padding:20px 16px;line-height:1.3}
+.lbl .sm{font-size:13px;color:#444}
+.runbar{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-top:18px}
+.prog{flex:1 1 200px;height:10px;border-radius:5px;background:#323a4a;overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--yel);transition:width .3s}
+#rstat{font-size:14px;color:#c3cad6}
+.thumbs{display:flex;gap:12px;overflow-x:auto;margin-top:16px;padding-bottom:6px}
+.th{flex:none;width:80px;font-size:12px;color:#c3cad6;text-align:center;line-height:1.3}
+.th img{width:80px;height:104px;object-fit:cover;border-radius:8px;border:3px solid #4a5468;display:block;cursor:zoom-in;background:#2a3140}
+.th.reading img{border-color:var(--yel)}.th.done img{border-color:#5fc488}.th.error img{border-color:#ff8a90}
+.th span{display:block;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.th .row{display:flex;gap:4px;justify-content:center;margin-top:3px}
+.th button{min-height:28px;padding:0 7px;font-size:12px;font-weight:500;border-radius:6px;background:#323a4a;color:#e6eaf0}
+@media(max-width:600px){.tab{min-height:220px}}
+</style>
+<header class="band hero"><div class="wrap">
+  <h1>태블릿 스티커 자동 입력</h1>
+  <p>태블릿 뒷면 사진을 넣으면 스티커의 이름, 기기 번호(MDM), 관리번호를 읽어서 반납 시트에 그대로 붙여넣을 값을 만들어 줘요. 사진은 판독에만 쓰고 서버에 저장하지 않아요.</p>
+  <div class="step"><h3>교사용 비밀번호</h3>
+    <form class="line" id="gate"><input id="code" type="password" autocomplete="current-password" aria-label="교사용 비밀번호" placeholder="담당 선생님께 받은 비밀번호"><button class="b1" type="submit">확인</button></form>
+    <div class="msg" id="gmsg" aria-live="polite"></div></div>
+  <div class="step"><h3>시트 붙여넣기 <small>반납 시트의 ‘태블릿’ 탭에서 Ctrl+A, Ctrl+C 한 뒤 아래 칸에 Ctrl+V</small></h3>
+    <textarea id="paste" spellcheck="false" placeholder="여기에 붙여넣기 (제목 줄과 학생 이름이 함께 들어와야 해요)"></textarea>
+    <div class="msg" id="pmsg" aria-live="polite"></div></div>
+  <div class="step"><h3>사진 넣기 <small>사진만 먼저 넣어도 돼요. 명단을 붙여넣으면 그때 학생과 맞춰요</small></h3>
+  <div class="tab" id="drop" role="button" tabindex="0" aria-label="태블릿 뒷면 사진 고르기">
+    <span class="cam"></span>
+    <div class="lbl"><div>학생용 태블릿 뒷면 사진</div><div class="big">여기에 끌어다 놓거나<br>눌러서 고르기</div><div class="sm">여러 장을 한 번에 · 뒷면 전체가 나오게, 빛 반사 없이</div></div>
+  </div>
+  <input type="file" id="file" accept="image/*" multiple hidden>
+  <div class="runbar"><button class="b1" id="run" disabled>사진 읽기</button><button class="b3" id="stop" hidden>멈추기</button><div class="prog"><i id="bar"></i></div><span id="rstat" aria-live="polite">사진 0장</span></div>
+  <div class="thumbs" id="thumbs"></div></div>
+</div></header>
+
+<style>
+.rev h2{font-size:clamp(26px,3vw,34px)}
+.top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;margin:16px 0 8px}
+.sum{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:15px}.sum b{font-weight:700}
+.copy{background:var(--blue);color:light-dark(#fff,#0d1426)}
+.how{border:2px solid var(--blue);border-radius:12px;padding:14px 18px;margin:6px 0 16px;font-size:16px}
+.how[hidden]{display:none}.how b{font-size:20px}
+#cstat{min-height:1.5em;font-size:14px;margin:4px 0 12px}#cstat.err{color:var(--red)}
+.filt{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.filt button{min-height:36px;padding:0 12px;font-size:14px;border-color:var(--line);background:transparent;color:var(--ink);font-weight:500}
+.filt button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.orph{border:2px solid var(--yel);border-radius:10px;padding:14px 16px;margin-bottom:18px}
+.orph h3{margin:0 0 10px;font-size:17px}
+.oc{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:center;padding:8px 0;border-top:1px solid var(--soft)}
+.oc img{width:64px;height:84px;object-fit:cover;border-radius:6px;cursor:zoom-in}
+.oc select{min-height:44px;margin-top:6px;max-width:100%;padding:0 8px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+.empty{padding:28px;border:2px dashed var(--soft);border-radius:12px;color:var(--mute);text-align:center}
+table{width:100%;border-collapse:collapse;border:2px solid var(--line)}
+th,td{border:1.5px solid var(--line);padding:6px 8px;text-align:left;vertical-align:middle}
+th{font-size:13px;font-weight:700;background:var(--soft)}
+td.n{text-align:right;width:3.2em}td.ph{width:62px}
+td img{width:44px;height:58px;object-fit:cover;border-radius:4px;display:block;cursor:zoom-in}
+td input{width:100%;min-height:40px;border:1px solid transparent;background:transparent;color:inherit;padding:0 6px;border-radius:6px;font-variant-numeric:tabular-nums}
+td input:hover,td input:focus{border-color:var(--mute)}
+tr.s-check td{background:light-dark(#fff7d1,#2e2914)}tr.s-bad td{background:light-dark(#fdecec,#33191b)}
+.st{font-size:14px;width:13em}.st b{font-weight:600;white-space:nowrap}
+.ok{color:var(--grn)}.warn{color:light-dark(#7a5e00,var(--yel))}.err{color:var(--red)}.none{color:var(--mute)}
+.why{display:block;font-size:12.5px;color:var(--mute)}
+.st button{min-height:32px;padding:0 10px;font-size:13px;margin-top:4px;background:var(--yel);color:#161616}
+.foot{font-size:13.5px;color:var(--mute);margin-top:14px;max-width:74ch}
+#ov{position:fixed;inset:0;background:rgba(0,0,0,.85);display:grid;place-items:center;z-index:9;padding:16px;cursor:zoom-out}#ov[hidden]{display:none}
+#ov img{max-width:100%;max-height:100%;border-radius:8px}
+@media(max-width:600px){table{font-size:13px;border:0}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1.5px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start;width:auto}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<main class="band rev"><div class="wrap">
+  <h2>확인하고 시트에 붙여넣기</h2>
+  <div class="top"><div class="sum" id="sum"></div><button class="copy" id="copy" disabled>붙여넣을 값 복사</button></div>
+  <div id="cstat" aria-live="polite"></div>
+  <div class="how" id="how" hidden></div>
+  <div class="filt" id="filt" role="group" aria-label="표 거르기"><button data-f="all" aria-pressed="true">전체</button><button data-f="check" aria-pressed="false">확인 필요</button><button data-f="none" aria-pressed="false">사진 없음</button></div>
+  <div id="orph"></div>
+  <div id="tbl"><div class="empty">시트를 붙여넣으면 반 전체 표가 여기에 나와요.</div></div>
+  <p class="foot">복사되는 값은 MDM번호와 기기관리번호 두 칸뿐이에요. 사진이 없거나 ‘확인 필요’로 남은 학생은 시트에 원래 있던 값이 그대로 다시 들어가서, 학생이 먼저 적어 둔 값이 지워지지 않아요. 초기화 동의 서명, 잠금 해제 O 표시, 특이사항은 학생 본인이 적는 칸이라 건드리지 않아요.</p>
+</div></main>
+<div id="ov" hidden><img alt="태블릿 사진 크게 보기"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s??'').replace(/\s+/g,'');
+const colL=i=>{let s='';i++;while(i>0){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26)}return s};
+const MDM=/^\d{6}$/,MGT=/^\d+(-\d+){3,}$/;
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const S={code:store.get('tsa-code')||'',grid:[],cols:null,hdr:-1,rows:[],photos:[],filter:'all',busy:false};
+let ctl=null,pid=0;
+const msg=(id,t,k)=>{const x=$(id);x.textContent=t;x.className='msg'+(k?' '+k:'')};
+
+/* 비밀번호 */
+async function check(code){
+  try{const r=await fetch('/api/check',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code})});
+    if(r.ok)return 'ok';const j=await r.json().catch(()=>({}));return j.error||'bad'}catch(e){return 'net'}}
+const GMSG={bad_code:'비밀번호가 맞지 않아요.',not_configured:'서버에 API 키나 비밀번호가 아직 설정되지 않았어요. 담당 선생님께 알려 주세요.',rate_limited:'잠시 뒤 다시 해 주세요.',net:'서버에 연결하지 못했어요. 잠시 뒤 다시 해 주세요. (처음 접속하면 서버가 깨어나는 데 1분쯤 걸려요)'};
+$('#gate').addEventListener('submit',async e=>{e.preventDefault();const c=$('#code').value.trim();if(!c)return;msg('#gmsg','확인하는 중…');
+  const r=await check(c);if(r==='ok'){S.code=c;store.set('tsa-code',c);msg('#gmsg','확인됐어요. 이 기기에서는 다음에 다시 안 넣어도 돼요.','good');updRun();if(S.photos.some(p=>p.st==='wait'))runAll()}
+  else{S.code='';msg('#gmsg',GMSG[r]||'확인하지 못했어요.','err');updRun()}});
+if(S.code){$('#code').value=S.code;msg('#gmsg','저장된 비밀번호를 쓰고 있어요.','good')}
+
+/* 시트 붙여넣기 */
+function tsv(t){const rows=[];let row=[],f='',q=false;
+  for(let i=0;i<t.length;i++){const ch=t[i];
+    if(q){if(ch==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=ch}
+    else if(ch==='"'&&f==='')q=true;
+    else if(ch==='\t'){row.push(f);f=''}
+    else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f=''}
+    else f+=ch}
+  if(f!==''||row.length){row.push(f);rows.push(row)}return rows}
+function parseSheet(){
+  const g=tsv($('#paste').value);if(!g.length){S.rows=[];S.cols=null;msg('#pmsg','');render();return}
+  const hdr=g.findIndex(r=>r.some(c=>/MDM/i.test(norm(c))));
+  if(hdr<0){S.rows=[];S.cols=null;msg('#pmsg','제목 줄(MDM번호, 기기관리번호가 있는 줄)을 찾지 못했어요. 탭 전체를 Ctrl+A로 복사해 주세요.','err');render();return}
+  const h=g[hdr].map(norm),c={mdm:h.findIndex(x=>/MDM/i.test(x)),mgt:h.findIndex(x=>x.includes('관리번호')),no:h.findIndex(x=>x==='번호'),name:-1};
+  let best=-1;h.forEach((x,i)=>{if(['학생이름','이름','성명'].includes(x)){const n=g.slice(hdr+1).filter(r=>norm(r[i])).length;if(n>best){best=n;c.name=i}}});
+  if(c.mgt<0||c.name<0){msg('#pmsg','이름 칸이나 기기관리번호 칸을 찾지 못했어요.','err');return}
+  const old=new Map(S.rows.map(r=>[r.i+'|'+r.key,r]));const rows=[];
+  g.slice(hdr+1).forEach((r,k)=>{const name=String(r[c.name]??'').trim();if(!name)return;const i=hdr+1+k;
+    const n={i,no:c.no<0?String(rows.length+1):String(r[c.no]??'').trim(),name,key:norm(name),sMdm:String(r[c.mdm]??'').trim(),sMgt:String(r[c.mgt]??'').trim()};
+    const o=old.get(i+'|'+n.key);rows.push(o?Object.assign(o,{no:n.no,sMdm:n.sMdm,sMgt:n.sMgt}):Object.assign(n,{mdm:n.sMdm,mgt:n.sMgt,photo:null,flags:[],ok:false,dup:''}))});
+  S.photos.forEach(p=>{if(p.at!=null&&!rows.includes(p.at))p.at=null});
+  S.grid=g;S.hdr=hdr;S.cols=c;S.rows=rows;
+  S.photos.forEach(p=>{if(p.st==='done'&&p.at==null)place(p)});
+  msg('#pmsg',rows.length?`${rows.length}명을 찾았어요 · 이름 ${colL(c.name)}열 · MDM ${colL(c.mdm)}열 · 관리번호 ${colL(c.mgt)}열`:'학생 이름이 있는 줄이 없어요.',rows.length?'good':'err');
+  $('#how').hidden=true;render();
+}
+$('#paste').addEventListener('input',()=>{clearTimeout(parseSheet.t);parseSheet.t=setTimeout(parseSheet,250)});
+
+/* 사진 */
+const drop=$('#drop'),fileIn=$('#file');
+drop.onclick=()=>fileIn.click();
+drop.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fileIn.click()}};
+fileIn.onchange=()=>{addFiles(fileIn.files);fileIn.value=''};
+document.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('over')});
+document.addEventListener('dragleave',e=>{if(!e.relatedTarget)drop.classList.remove('over')});
+document.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('over');if(e.dataTransfer&&e.dataTransfer.files.length)addFiles(e.dataTransfer.files)});
+function addFiles(list){
+  for(const f of list){if(!(f.type.startsWith('image/')||/\.(heic|heif|jpe?g|png|webp)$/i.test(f.name)))continue;
+    S.photos.push({id:++pid,file:f,url:URL.createObjectURL(f),st:'wait',res:null,at:null,why:'',err:''})}
+  drawThumbs();if(S.code&&!S.busy)runAll();
+}
+async function toB64(f){
+  let b;try{b=await createImageBitmap(f,{imageOrientation:'from-image'})}catch(e){throw{code:'image'}}
+  const k=Math.min(1,1600/Math.max(b.width,b.height)),c=document.createElement('canvas');
+  c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);c.getContext('2d').drawImage(b,0,0,c.width,c.height);
+  const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.88));if(!blob)throw{code:'image'};
+  const url=await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=rej;fr.readAsDataURL(blob)});
+  return String(url).split(',')[1];
+}
+async function readOne(p,sig){
+  const image=await toB64(p.file);
+  let r;try{r=await fetch('/api/read',{method:'POST',signal:sig,headers:{'content-type':'application/json','x-access-code':S.code},body:JSON.stringify({image,type:'image/jpeg'})})}
+  catch(e){if(sig.aborted)throw{code:'cancelled'};throw{code:'net'}}
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw{code:j.error||'read_failed'};return j.result;
+}
+const RMSG={image:'읽을 수 없는 사진 형식',bad_image:'읽을 수 없는 사진 형식',busy:'서버가 바빠요, 다시',net:'연결 끊김, 다시',read_failed:'판독 실패, 다시',too_large:'사진이 너무 커요',bad_code:'비밀번호 확인 필요',rate_limited:'잠시 뒤 다시',not_configured:'서버 설정 안 됨'};
+const STOP=['bad_code','rate_limited','not_configured'];
+function clean(o){o=o&&typeof o==='object'?o:{};const d=s=>String(s??'').replace(/\D/g,'');
+  return{name:String(o.name??'').trim(),deviceNo:d(o.deviceNo),deviceNo2:d(o.deviceNo2),mgmtNo:String(o.mgmtNo??'').replace(/[–—−]/g,'-').replace(/\s/g,''),unsure:Array.isArray(o.unsure)?o.unsure.map(String):[],note:String(o.note??'').trim()}}
+async function runAll(){
+  if(!S.code||S.busy)return;
+  ctl=new AbortController();const sig=ctl.signal;S.busy=true;let halt='';updRun();
+  const worker=async()=>{for(let p;!sig.aborted&&(p=S.photos.find(x=>x.st==='wait'));){
+    p.st='reading';drawThumbs();
+    try{p.res=clean(await readOne(p,sig));p.st='done';place(p)}
+    catch(e){const c=e&&e.code;if(c==='cancelled')p.st='wait';else{p.st='error';p.err=RMSG[c]||'판독 실패';if(STOP.includes(c)){halt=p.err;ctl.abort();if(c==='bad_code'){S.code='';msg('#gmsg','비밀번호를 다시 넣어 주세요.','err')}}}}
+    drawThumbs();render()}};
+  await Promise.all([worker(),worker()]);
+  S.busy=false;updRun(halt);
+}
+$('#run').onclick=()=>{S.photos.forEach(p=>{if(p.st==='error')p.st='wait'});runAll()};
+$('#stop').onclick=()=>{if(ctl)ctl.abort()};
+function updRun(halt){
+  const n=S.photos.length,d=S.photos.filter(p=>p.st==='done').length,er=S.photos.filter(p=>p.st==='error').length,w=S.photos.filter(p=>p.st==='wait').length;
+  $('#bar').style.width=(n?Math.round((d+er)/n*100):0)+'%';
+  $('#run').hidden=S.busy;$('#stop').hidden=!S.busy;$('#run').disabled=!S.code||!(w+er);
+  $('#run').textContent=er&&!w?`실패한 ${er}장 다시 읽기`:w?`사진 ${w}장 읽기`:'읽을 사진 없음';
+  let t=n?`사진 ${n}장 · 읽음 ${d}`+(er?` · 실패 ${er}`:'')+(S.busy?' · 읽는 중…':''):'사진 0장';
+  if(!S.code&&w)t='비밀번호를 넣으면 읽기 시작해요. '+t;if(halt)t=halt+'. '+t;$('#rstat').textContent=t;
+}
+function drawThumbs(){
+  $('#thumbs').innerHTML=S.photos.map(p=>{const r=p.at;
+    const lab=p.st==='reading'?'읽는 중…':p.st==='error'?p.err:p.st==='wait'?'대기':r?`${r.no}번 ${r.name}`:(p.res&&p.res.name)||'이름 없음';
+    return `<div class="th ${p.st}"><img src="${esc(p.url)}" data-p="${p.id}" alt="${esc(lab)}"><span title="${esc(lab)}">${esc(lab)}</span><div class="row">${p.st==='error'?`<button data-retry="${p.id}">다시</button>`:''}${p.st!=='reading'?`<button data-del="${p.id}" aria-label="사진 빼기">빼기</button>`:''}</div></div>`}).join('');
+  updRun();
+}
+$('#thumbs').onclick=e=>{const t=e.target,del=t.dataset.del,re=t.dataset.retry;
+  if(re){S.photos.find(x=>x.id==re).st='wait';drawThumbs();runAll()}
+  if(del){const i=S.photos.findIndex(x=>x.id==del),p=S.photos[i];detach(p);URL.revokeObjectURL(p.url);S.photos.splice(i,1);drawThumbs();render()}};
+
+/* 매칭 */
+function place(p){
+  if(!S.rows.length||p.at||!p.res)return;
+  const k=norm(p.res.name),m=S.rows.filter(r=>r.key===k);
+  if(!k)p.why='이름을 읽지 못함';else if(m.length>1)p.why='같은 이름이 둘 이상';else if(!m.length)p.why='명단에 없는 이름';
+  else if(m[0].photo)p.why=`${m[0].no}번에 이미 다른 사진이 있음`;else attach(p,m[0]);
+}
+function detach(p){const r=p.at;if(!r)return;p.at=null;if(r.photo===p){r.photo=null;r.mdm=r.sMdm;r.mgt=r.sMgt;r.flags=[];r.ok=false}}
+function attach(p,r){
+  if(r.photo&&r.photo!==p){const o=r.photo;detach(o);o.why=`${r.no}번에서 빠짐`}
+  detach(p);r.photo=p;p.at=r;p.why='';const x=p.res;
+  r.mdm=x.deviceNo||r.mdm;r.mgt=x.mgmtNo||r.mgt;r.ok=false;
+  const f=[],lab={name:'이름',deviceNo:'MDM',mgmtNo:'관리번호'},u=x.unsure.map(k=>lab[k]).filter(Boolean);
+  if(u.length)f.push('흐린 글자: '+u.join(', '));
+  if(x.deviceNo2&&x.deviceNo&&x.deviceNo2!==x.deviceNo)f.push(`스티커 두 곳의 번호가 다름(${x.deviceNo2})`);
+  if(norm(x.name)!==r.key)f.push(`사진 이름 ‘${x.name||'없음'}’`);
+  if(r.sMdm&&r.sMdm!==r.mdm)f.push('시트 기존 MDM '+r.sMdm);
+  if(r.sMgt&&r.sMgt!==r.mgt)f.push('시트 기존 관리번호 '+r.sMgt);
+  if(x.note)f.push(x.note);r.flags=f;
+}
+
+/* 표 */
+function stat(r){
+  const ch=r.mdm!==r.sMdm||r.mgt!==r.sMgt;
+  if(!r.mdm&&!r.mgt)return['none','사진 없음',r.photo?'숫자를 읽지 못했어요':''];
+  if(!r.mdm||!r.mgt)return['bad','한 칸 비어 있음',!r.mdm?'MDM번호가 없어요':'관리번호가 없어요'];
+  if(!MDM.test(r.mdm))return['bad','형식 확인','MDM은 숫자 6자리'];
+  if(!MGT.test(r.mgt))return['bad','형식 확인','관리번호는 숫자와 하이픈'];
+  if(r.dup)return['check','확인 필요',`같은 MDM번호가 ${r.dup}번에도 있어요`];
+  if(ch&&r.flags.length&&!r.ok)return['check','확인 필요',r.flags.join(' · ')];
+  if(ch)return['ready','새 값',''];
+  return['ok','시트에 있음',''];
+}
+function dups(){const m=new Map();S.rows.forEach(r=>{r.dup='';if(MDM.test(r.mdm))(m.get(r.mdm)||m.set(r.mdm,[]).get(r.mdm)).push(r)});
+  m.forEach(a=>{if(a.length>1)a.forEach(r=>r.dup=a.filter(o=>o!==r).map(o=>o.no).join(', '))})}
+const CLS={none:'none',bad:'err',check:'warn',ready:'ok',ok:'ok'};
+function stCell(r){const[k,t,w]=stat(r);return `<b class="${CLS[k]}">${k==='ok'||k==='ready'?'✓ ':''}${esc(t)}</b>${w?`<span class="why">${esc(w)}</span>`:''}${k==='check'&&!r.dup?`<button data-okr="${r.i}">맞아요</button>`:''}`}
+function paint(){
+  dups();const c={ready:0,check:0,bad:0,none:0,ok:0};
+  S.rows.forEach(r=>{const k=stat(r)[0];c[k]++;const tr=document.getElementById('r'+r.i);if(tr){tr.className='s-'+k;tr.querySelector('.st').innerHTML=stCell(r)}});
+  const ph=S.rows.filter(r=>r.photo).length;
+  $('#sum').innerHTML=S.rows.length?`<span><b>${S.rows.length}</b>명</span><span>사진 연결 <b>${ph}</b></span><span class="ok">새 값 <b>${c.ready}</b></span><span class="warn">확인 필요 <b>${c.check+c.bad}</b></span><span class="none">사진 없음 <b>${c.none}</b></span>`:'';
+  const b=$('#copy');b.disabled=!c.ready;b.textContent=c.ready?`붙여넣을 값 복사 (새 값 ${c.ready}명)`:'붙여넣을 값 복사';
+  $('#cstat').textContent=c.check+c.bad?`확인 필요 ${c.check+c.bad}명은 고치거나 ‘맞아요’를 누르기 전까지 시트의 원래 값으로 복사돼요.`:'';
+}
+function render(){
+  if(!S.rows.length){$('#orph').innerHTML='';$('#tbl').innerHTML='<div class="empty">시트를 붙여넣으면 반 전체 표가 여기에 나와요.</div>';paint();drawThumbs();return}
+  dups();
+  const orph=S.photos.filter(p=>p.st==='done'&&!p.at);
+  $('#orph').innerHTML=orph.length?`<div class="orph"><h3>학생과 못 맞춘 사진 ${orph.length}장</h3>${orph.map(p=>`<div class="oc"><img src="${esc(p.url)}" data-p="${p.id}" alt="사진"><div><b>${esc(p.res.name||'이름 없음')}</b> · MDM ${esc(p.res.deviceNo||'?')} · ${esc(p.res.mgmtNo||'?')}<span class="why">${esc(p.why)}${p.res.note?' · '+esc(p.res.note):''}</span>
+    <select data-as="${p.id}" aria-label="연결할 학생"><option value="">학생 고르기…</option>${S.rows.map(r=>`<option value="${r.i}">${esc(r.no)}번 ${esc(r.name)}${r.photo?' (사진 있음)':''}</option>`).join('')}</select></div></div>`).join('')}</div>`:'';
+  const f=S.filter,list=S.rows.filter(r=>{const k=stat(r)[0];return f==='all'||(f==='check'?k==='check'||k==='bad':k==='none')});
+  $('#tbl').innerHTML=`<table class="stack"><thead><tr><th>번호</th><th>이름</th><th>사진</th><th>MDM번호</th><th>기기관리번호</th><th>상태</th></tr></thead><tbody>${list.map(r=>`<tr id="r${r.i}"><td class="n">${esc(r.no)}</td><td>${esc(r.name)}</td><td class="ph">${r.photo?`<img src="${esc(r.photo.url)}" data-p="${r.photo.id}" alt="${esc(r.name)} 태블릿">`:''}</td><td><input data-k="mdm" data-r="${r.i}" value="${esc(r.mdm)}" inputmode="numeric" maxlength="6" aria-label="${esc(r.name)} MDM번호"></td><td><input data-k="mgt" data-r="${r.i}" value="${esc(r.mgt)}" aria-label="${esc(r.name)} 기기관리번호"></td><td class="st"></td></tr>`).join('')}</tbody></table>${list.length?'':'<div class="empty">해당하는 학생이 없어요.</div>'}`;
+  paint();drawThumbs();
+}
+$('#tbl').addEventListener('input',e=>{const i=e.target;if(!i.dataset.k)return;const r=S.rows.find(x=>x.i==i.dataset.r);r[i.dataset.k]=i.value.trim();r.ok=true;$('#how').hidden=true;paint()});
+$('#tbl').addEventListener('click',e=>{const t=e.target;if(t.dataset.okr){S.rows.find(x=>x.i==t.dataset.okr).ok=true;paint()}});
+$('#orph').addEventListener('change',e=>{const s=e.target;if(!s.dataset.as||!s.value)return;attach(S.photos.find(x=>x.id==s.dataset.as),S.rows.find(x=>x.i==s.value));render()});
+$('#filt').onclick=e=>{const b=e.target.closest('button');if(!b)return;S.filter=b.dataset.f;for(const x of $('#filt').children)x.setAttribute('aria-pressed',x===b);render()};
+document.addEventListener('click',e=>{const id=e.target.dataset&&e.target.dataset.p;if(!id)return;e.stopPropagation();const p=S.photos.find(x=>x.id==id);if(p){$('#ov img').src=p.url;$('#ov').hidden=false}},true);
+$('#ov').onclick=()=>{$('#ov').hidden=true};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#ov').hidden=true});
+
+/* 복사 */
+function block(){
+  const {mdm,mgt}=S.cols,lo=Math.min(mdm,mgt),hi=Math.max(mdm,mgt),first=S.hdr+1,last=Math.max(...S.rows.map(r=>r.i));
+  const by=new Map(S.rows.map(r=>[r.i,r])),lines=[];
+  for(let i=first;i<=last;i++){const g=S.grid[i]||[],r=by.get(i),use=r&&['ready','ok'].includes(stat(r)[0]),cells=[];
+    for(let c=lo;c<=hi;c++){let v=String(g[c]??'');if(use&&c===mdm)v=r.mdm;if(use&&c===mgt)v=r.mgt;cells.push(v.replace(/[\t\r\n]/g,' '))}
+    lines.push(cells.join('\t'))}
+  return{text:lines.join('\n'),cell:colL(lo)+(first+1)};
+}
+$('#copy').onclick=async()=>{
+  const {text,cell}=block();let ok=false;
+  try{await navigator.clipboard.writeText(text);ok=true}catch(e){
+    const t=document.createElement('textarea');t.value=text;t.style.position='fixed';t.style.opacity='0';document.body.append(t);t.select();
+    try{ok=document.execCommand('copy')}catch(x){}t.remove()}
+  const h=$('#how');h.hidden=false;
+  h.innerHTML=ok?`복사했어요. 이제 반납 시트의 ‘태블릿’ 탭에서 <b>${esc(cell)}</b> 칸을 한 번 누르고 <b>Ctrl+V</b> 하세요.`:'복사하지 못했어요. 브라우저가 클립보드를 막았을 수 있어요. 다시 눌러 주세요.';
+};
+updRun();render();
+}
+</script>
+</body>
+</html>

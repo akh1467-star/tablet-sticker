@@ -64,7 +64,8 @@ async function call(url, headers, body) {
   const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers },
     body: JSON.stringify(body), signal: AbortSignal.timeout(90000) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) { const e = new Error('api'); e.status = r.status; e.detail = j && j.error && (j.error.type || j.error.code); throw e; }
+  if (!r.ok) { const e = new Error('api'); e.status = r.status; const er = (j && j.error) || {};
+    e.detail = [er.type, er.code, String(er.message || '').slice(0, 300)].filter(Boolean).join(' | '); throw e; }
   return j;
 }
 function finish(text) {
@@ -72,9 +73,22 @@ function finish(text) {
   if (!o) { const e = new Error('parse'); e.status = 502; throw e; }
   return o;
 }
+// 계정에 따라 쓸 수 없는 모델이 있어서, 거부되면 다음 모델로 넘어감. 한 번 통한 모델은 기억해 둠.
+const FALLBACK = [MODEL, 'gpt-6.1-terra', 'gpt-6-luna', 'gpt-6.2-sol', 'gpt-5.5'].filter((m, i, a) => a.indexOf(m) === i);
+let good = '';
 async function readOpenAI(image, type) {
+  const list = good ? [good] : FALLBACK;
+  let last;
+  for (const m of list) {
+    try { const o = await readOpenAIWith(m, image, type); if (good !== m) { good = m; console.log('using model ' + m); } return o; }
+    catch (e) { last = e; if (![400, 403, 404].includes(e.status) || !/model|access|permission|verif|not.?found|does not exist/i.test(e.detail || '')) throw e;
+      console.error('model ' + m + ' refused: ' + e.status + ' ' + e.detail); }
+  }
+  throw last;
+}
+async function readOpenAIWith(model, image, type) {
   const j = await call('https://api.openai.com/v1/responses', { authorization: 'Bearer ' + OPENAI }, {
-    model: MODEL, max_output_tokens: 4000,
+    model, max_output_tokens: 4000,
     input: [{ role: 'user', content: [
       { type: 'input_text', text: PROMPT },
       { type: 'input_image', image_url: 'data:' + type + ';base64,' + image, detail: 'high' }

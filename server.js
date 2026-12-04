@@ -10,6 +10,9 @@ const OPENAI = process.env.OPENAI_API_KEY || '';
 const ANTHROPIC = process.env.ANTHROPIC_API_KEY || '';
 const KEY = OPENAI || ANTHROPIC;
 const CODE = process.env.ACCESS_CODE || '';
+const GAS_URL = process.env.APPS_SCRIPT_URL || '';
+const GAS_SECRET = process.env.APPS_SCRIPT_SECRET || '';
+const CAN_WRITE = !!(GAS_URL && GAS_SECRET && /^https:\/\/script\.google\.com\//.test(GAS_URL));
 const MODEL = process.env.MODEL || (OPENAI ? 'gpt-5.6-sol' : 'claude-sonnet-5-5');
 const PAGE = fs.readFileSync(path.join(__dirname, 'public', 'index.html'));
 
@@ -123,7 +126,7 @@ http.createServer(async (req, res) => {
       if (limited(ip)) return send(res, 429, { error: 'rate_limited' });
       const b = parseJson(await readBody(req, 2000)) || {};
       if (!KEY || !CODE) return send(res, 503, { error: 'not_configured' });
-      return codeOk(b.code) ? send(res, 200, { ok: true }) : send(res, 401, { error: 'bad_code' });
+      return codeOk(b.code) ? send(res, 200, { ok: true, canWrite: CAN_WRITE }) : send(res, 401, { error: 'bad_code' });
     }
     if (req.method === 'POST' && url.pathname === '/api/sheet') {
       if (!KEY || !CODE) return send(res, 503, { error: 'not_configured' });
@@ -140,6 +143,24 @@ http.createServer(async (req, res) => {
       const csv = await r.text();
       if (csv.length > 2000000) return send(res, 413, { error: 'too_large' });
       return send(res, 200, { csv });
+    }
+    if (req.method === 'POST' && url.pathname === '/api/write') {
+      if (!codeOk(req.headers['x-access-code'])) return send(res, 401, { error: 'bad_code' });
+      if (!CAN_WRITE) return send(res, 503, { error: 'write_not_configured' });
+      if (limited(ip)) return send(res, 429, { error: 'rate_limited' });
+      const b = parseJson(await readBody(req, 100000)) || {};
+      const m = String(b.link || '').match(/\/spreadsheets\/d\/([A-Za-z0-9_-]{20,})/);
+      if (!m || !Array.isArray(b.rows) || !b.rows.length) return send(res, 400, { error: 'bad_request' });
+      const c = b.cols || {};
+      const payload = { secret: GAS_SECRET, sheetId: m[1], tab: String(b.tab || '태블릿').slice(0, 100),
+        nameCol: Number(c.name) + 1, mdmCol: Number(c.mdm) + 1, mgtCol: Number(c.mgt) + 1,
+        rows: b.rows.slice(0, 60).map(r => ({ row: Number(r.row), name: String(r.name || ''), mdm: String(r.mdm || ''), mgt: String(r.mgt || '') })) };
+      const r = await fetch(GAS_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload),
+        redirect: 'follow', signal: AbortSignal.timeout(60000) });
+      const j = parseJson(await r.text());
+      if (!j) { console.error('write failed: not json', r.status); return send(res, 502, { error: 'write_failed' }); }
+      if (j.error) { console.error('write failed', j.error, j.message || ''); return send(res, j.error === 'no_tab' ? 400 : 502, { error: j.error === 'failed' && /permission|권한|access/i.test(j.message || '') ? 'no_permission' : j.error }); }
+      return send(res, 200, { results: j.results || [] });
     }
     if (req.method === 'POST' && url.pathname === '/api/read') {
       if (!KEY || !CODE) return send(res, 503, { error: 'not_configured' });

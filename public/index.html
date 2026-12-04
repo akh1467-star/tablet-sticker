@@ -114,7 +114,7 @@ tr.s-check td{background:light-dark(#fff7d1,#2e2914)}tr.s-bad td{background:ligh
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 <main class="band rev"><div class="wrap">
   <h2>확인하고 시트에 붙여넣기</h2>
-  <div class="top"><div class="sum" id="sum"></div><button class="copy" id="copy" disabled>붙여넣을 값 복사</button></div>
+  <div class="top"><div class="sum" id="sum"></div><div class="acts" style="display:flex;gap:8px;flex-wrap:wrap"><button class="b3" id="copy" disabled style="color:var(--ink)">붙여넣을 값 복사</button><button class="copy" id="write" hidden>시트에 바로 넣기</button></div></div>
   <div id="cstat" aria-live="polite"></div>
   <div class="how" id="how" hidden></div>
   <div class="filt" id="filt" role="group" aria-label="표 거르기"><button data-f="all" aria-pressed="true">전체</button><button data-f="check" aria-pressed="false">확인 필요</button><button data-f="none" aria-pressed="false">사진 없음</button></div>
@@ -132,19 +132,19 @@ const norm=s=>String(s??'').replace(/\s+/g,'');
 const colL=i=>{let s='';i++;while(i>0){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26)}return s};
 const MDM=/^\d{6}$/,MGT=/^\d+(-\d+){3,}$/;
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const S={code:store.get('tsa-code')||'',grid:[],cols:null,hdr:-1,rows:[],photos:[],filter:'all',busy:false};
+const S={canWrite:false,src:null,code:store.get('tsa-code')||'',grid:[],cols:null,hdr:-1,rows:[],photos:[],filter:'all',busy:false};
 let ctl=null,pid=0;
 const msg=(id,t,k)=>{const x=$(id);x.textContent=t;x.className='msg'+(k?' '+k:'')};
 
 /* 비밀번호 */
 async function check(code){
   try{const r=await fetch('/api/check',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({code})});
-    if(r.ok)return 'ok';const j=await r.json().catch(()=>({}));return j.error||'bad'}catch(e){return 'net'}}
+    if(r.ok){const j=await r.json().catch(()=>({}));return j.canWrite?'okw':'ok'}const j=await r.json().catch(()=>({}));return j.error||'bad'}catch(e){return 'net'}}
 const GMSG={bad_code:'비밀번호가 맞지 않아요.',not_configured:'서버에 API 키나 비밀번호가 아직 설정되지 않았어요. 담당 선생님께 알려 주세요.',rate_limited:'잠시 뒤 다시 해 주세요.',net:'서버에 연결하지 못했어요. 잠시 뒤 다시 해 주세요. (처음 접속하면 서버가 깨어나는 데 1분쯤 걸려요)'};
 $('#gate').addEventListener('submit',async e=>{e.preventDefault();const c=$('#code').value.trim();if(!c)return;msg('#gmsg','확인하는 중…');
-  const r=await check(c);if(r==='ok'){S.code=c;store.set('tsa-code',c);msg('#gmsg','확인됐어요. 이 기기에서는 다음에 다시 안 넣어도 돼요.','good');updRun();if(S.photos.some(p=>p.st==='wait'))runAll()}
+  const r=await check(c);if(r==='ok'||r==='okw'){S.canWrite=r==='okw';S.code=c;store.set('tsa-code',c);msg('#gmsg','확인됐어요. 이 기기에서는 다음에 다시 안 넣어도 돼요.','good');updRun();if(S.photos.some(p=>p.st==='wait'))runAll()}
   else{S.code='';msg('#gmsg',GMSG[r]||'확인하지 못했어요.','err');updRun()}});
-if(S.code){$('#code').value=S.code;msg('#gmsg','저장된 비밀번호를 쓰고 있어요.','good')}
+if(S.code){$('#code').value=S.code;msg('#gmsg','저장된 비밀번호를 쓰고 있어요.','good');check(S.code).then(r=>{S.canWrite=r==='okw';paint()})}
 
 /* 시트 붙여넣기 */
 function tsv(t,d='\t'){const rows=[];let row=[],f='',q=false;
@@ -172,7 +172,7 @@ function parseSheet(src){
   msg('#pmsg',rows.length?`${rows.length}명을 찾았어요 · 이름 ${colL(c.name)}열 · MDM ${colL(c.mdm)}열 · 관리번호 ${colL(c.mgt)}열`:'학생 이름이 있는 줄이 없어요.',rows.length?'good':'err');
   $('#how').hidden=true;render();
 }
-$('#paste').addEventListener('input',()=>{clearTimeout(parseSheet.t);parseSheet.t=setTimeout(()=>parseSheet(),250)});
+$('#paste').addEventListener('input',()=>{S.src=null;clearTimeout(parseSheet.t);parseSheet.t=setTimeout(()=>parseSheet(),250)});
 const SMSG={bad_link:'시트 링크를 알아볼 수 없어요. docs.google.com/spreadsheets/d/… 링크를 넣어 주세요.',not_public:'이 시트는 링크로 읽을 수 없게 공유돼 있어요. 아래 ‘직접 붙여넣기’를 써 주세요. 탭 이름도 확인해 주세요.',bad_code:'먼저 위에서 비밀번호를 확인해 주세요.',not_configured:GMSG.not_configured,rate_limited:'잠시 뒤 다시 해 주세요.'};
 $('#link').value=store.get('tsa-link')||'';
 $('#sheetf').addEventListener('submit',async e=>{e.preventDefault();const link=$('#link').value.trim(),tab=$('#tabn').value.trim()||'태블릿';if(!link)return;
@@ -180,7 +180,7 @@ $('#sheetf').addEventListener('submit',async e=>{e.preventDefault();const link=$
   msg('#pmsg','시트를 읽는 중…');store.set('tsa-link',link);
   try{const r=await fetch('/api/sheet',{method:'POST',headers:{'content-type':'application/json','x-access-code':S.code},body:JSON.stringify({link,tab})});
     const j=await r.json().catch(()=>({}));if(!r.ok){msg('#pmsg',SMSG[j.error]||'시트를 읽지 못했어요. 아래 ‘직접 붙여넣기’를 써 주세요.','err');return}
-    parseSheet(tsv(j.csv.replace(/\r?\n$/,''),','));
+    S.src={link,tab};parseSheet(tsv(j.csv.replace(/\r?\n$/,''),','));
   }catch(x){msg('#pmsg','서버에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.','err')}});
 
 /* 사진 */
@@ -287,8 +287,9 @@ function paint(){
   S.rows.forEach(r=>{const k=stat(r)[0];c[k]++;const tr=document.getElementById('r'+r.i);if(tr){tr.className='s-'+k;tr.querySelector('.st').innerHTML=stCell(r)}});
   const ph=S.rows.filter(r=>r.photo).length;
   $('#sum').innerHTML=S.rows.length?`<span><b>${S.rows.length}</b>명</span><span>사진 연결 <b>${ph}</b></span><span class="ok">새 값 <b>${c.ready}</b></span><span class="warn">확인 필요 <b>${c.check+c.bad}</b></span><span class="none">사진 없음 <b>${c.none}</b></span>`:'';
-  const b=$('#copy');b.disabled=!c.ready;b.textContent=c.ready?`붙여넣을 값 복사 (새 값 ${c.ready}명)`:'붙여넣을 값 복사';
-  $('#cstat').textContent=c.check+c.bad?`확인 필요 ${c.check+c.bad}명은 고치거나 ‘맞아요’를 누르기 전까지 시트의 원래 값으로 복사돼요.`:'';
+  const b=$('#copy');b.disabled=!c.ready;b.textContent=c.ready?`붙여넣을 값 복사 (${c.ready}명)`:'붙여넣을 값 복사';
+  const w=$('#write');w.hidden=!(S.canWrite&&S.src);w.disabled=!c.ready||S.writing;w.textContent=S.writing?'시트에 넣는 중…':c.ready?`시트에 바로 넣기 (${c.ready}명)`:'시트에 바로 넣기';
+  $('#cstat').className='';$('#cstat').textContent=c.check+c.bad?`확인 필요 ${c.check+c.bad}명은 고치거나 ‘맞아요’를 누르기 전까지 시트의 원래 값으로 복사돼요.`:'';
 }
 function render(){
   if(!S.rows.length){$('#orph').innerHTML='';$('#tbl').innerHTML='<div class="empty">명단을 불러오면 반 전체 표가 여기에 나와요.</div>';paint();drawThumbs();return}
@@ -324,6 +325,19 @@ $('#copy').onclick=async()=>{
     try{ok=document.execCommand('copy')}catch(x){}t.remove()}
   const h=$('#how');h.hidden=false;
   h.innerHTML=ok?`복사했어요. 이제 반납 시트의 ‘태블릿’ 탭에서 <b>${esc(cell)}</b> 칸을 한 번 누르고 <b>Ctrl+V</b> 하세요.`:'복사하지 못했어요. 브라우저가 클립보드를 막았을 수 있어요. 다시 눌러 주세요.';
+};
+const WMSG={no_permission:'선생님 계정에 이 시트 편집 권한이 없어요. ‘붙여넣을 값 복사’를 써 주세요.',no_tab:'시트에서 그 탭 이름을 찾지 못했어요.',write_not_configured:'시트 바로 넣기가 아직 설정되지 않았어요.',bad_code:'비밀번호를 다시 확인해 주세요.',rate_limited:'잠시 뒤 다시 해 주세요.'};
+$('#write').onclick=async()=>{
+  const P=S.rows.filter(r=>stat(r)[0]==='ready');if(!P.length||!S.src)return;
+  S.writing=true;paint();$('#how').hidden=true;
+  try{const r=await fetch('/api/write',{method:'POST',headers:{'content-type':'application/json','x-access-code':S.code},
+      body:JSON.stringify({link:S.src.link,tab:S.src.tab,cols:S.cols,rows:P.map(r=>({row:r.i+1,name:r.name,mdm:r.mdm,mgt:r.mgt}))})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok){$('#cstat').textContent=WMSG[j.error]||'시트에 넣지 못했어요. 잠시 뒤 다시 하거나 ‘붙여넣을 값 복사’를 써 주세요.';$('#cstat').className='err'}
+    else{let ok=0,bad=[];for(const x of j.results){const rr=S.rows.find(q=>q.i+1===x.row);if(!rr)continue;if(x.ok){rr.sMdm=rr.mdm;rr.sMgt=rr.mgt;rr.flags=[];ok++}else bad.push(rr.no+'번')}
+      const h=$('#how');h.hidden=false;h.innerHTML=`<b>${ok}명</b>을 시트에 넣고, 다시 읽어서 맞게 들어간 것까지 확인했어요.`+(bad.length?` ${esc(bad.join(', '))}은 시트의 이름이 달라서 넣지 않았어요.`:'');}
+  }catch(e){$('#cstat').textContent='들어갔는지 확실하지 않아요. ‘명단 불러오기’로 다시 읽어 확인해 주세요.';$('#cstat').className='err'}
+  S.writing=false;render();
 };
 updRun();render();
 }

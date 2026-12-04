@@ -6,6 +6,6 @@
 ## Render 환경 변수
 - `OPENAI_API_KEY`: OpenAI(GPT) API 키. Claude를 쓰려면 대신 `ANTHROPIC_API_KEY` (둘 중 하나 필수)
 - `ACCESS_CODE`: 선생님들이 입력할 비밀번호 (필수)
-- `MODEL`: 판독에 쓸 모델 (선택, 기본값 OpenAI `gpt-6.1-terra` / Claude `claude-sonnet-5-5`)
+- `MODEL`: 판독에 쓸 모델 (선택, 기본값 OpenAI `gpt-5.6-sol` / Claude `claude-sonnet-5-5`)
 
 사진은 판독 요청에만 쓰고 서버에 저장하지 않아요.

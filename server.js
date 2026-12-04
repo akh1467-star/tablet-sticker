@@ -10,7 +10,7 @@ const OPENAI = process.env.OPENAI_API_KEY || '';
 const ANTHROPIC = process.env.ANTHROPIC_API_KEY || '';
 const KEY = OPENAI || ANTHROPIC;
 const CODE = process.env.ACCESS_CODE || '';
-const MODEL = process.env.MODEL || (OPENAI ? 'gpt-6.1-terra' : 'claude-sonnet-5-5');
+const MODEL = process.env.MODEL || (OPENAI ? 'gpt-5.6-sol' : 'claude-sonnet-5-5');
 const PAGE = fs.readFileSync(path.join(__dirname, 'public', 'index.html'));
 
 const PROMPT = `사진은 중학교 학생용 태블릿의 뒷면입니다. 스티커에 적힌 값을 읽어 아래 형식의 JSON 객체 하나로만 답하세요.
@@ -74,7 +74,7 @@ function finish(text) {
   return o;
 }
 // 계정에 따라 쓸 수 없는 모델이 있어서, 거부되면 다음 모델로 넘어감. 한 번 통한 모델은 기억해 둠.
-const FALLBACK = [MODEL, 'gpt-6.1-terra', 'gpt-6-luna', 'gpt-6.2-sol', 'gpt-5.5'].filter((m, i, a) => a.indexOf(m) === i);
+const FALLBACK = [MODEL, 'gpt-5.6-sol', 'gpt-6.1-terra', 'gpt-6-luna', 'gpt-6.2-sol', 'gpt-5.5'].filter((m, i, a) => a.indexOf(m) === i);
 let good = '';
 async function readOpenAI(image, type) {
   const list = good ? [good] : FALLBACK;

@@ -6,7 +6,7 @@ const SECRET = 'PUT_SECRET_HERE';
 function doPost(e) {
   try {
     const b = JSON.parse(e.postData.contents);
-    if (!SECRET || SECRET === 'PUT_SECRET_HERE' || b.secret !== SECRET) return out({ error: 'bad_secret' });
+    if (!SECRET || SECRET.indexOf('PUT_') === 0 || b.secret !== SECRET) return out({ error: 'bad_secret' });
     const sh = SpreadsheetApp.openById(String(b.sheetId)).getSheetByName(String(b.tab));
     if (!sh) return out({ error: 'no_tab' });
     const nameCol = Number(b.nameCol), mdmCol = Number(b.mdmCol), mgtCol = Number(b.mgtCol);
